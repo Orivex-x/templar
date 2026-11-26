@@ -91,9 +91,9 @@ if form.validate():
 ## Custom Validators
 
 ```python
-from templar.forms import Validators
+from templar.forms import Validator
 
-class UniqueUsernameValidator(Validators.Validator):
+class UniqueUsernameValidator(Validator):
     def validate(self, value):
         return User.objects().filter(username=value).count() == 0
     
@@ -105,7 +105,7 @@ class UniqueUsernameValidator(Validators.Validator):
 ## Field Types
 
 - `TextField` - Single line text
-- `EmailField` - Email with validation
+- `EmailField` - HTML email input; add the `Email()` validator for server-side format validation
 - `PasswordField` - Password input
 - `IntegerField` - Number input
 - `TextAreaField` - Multi-line text

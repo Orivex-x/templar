@@ -1,10 +1,13 @@
 # Templar Project Skeleton
 
-This directory contains the skeleton/template structure for new Templar Framework projects.
+This is a reference project showing a Templar application structure. It is
+not the source used by `templar create`; that command copies the packaged
+skeleton from `src/templar/skeleton/`.
 
 ## What is This?
 
-When users create a new Templar project, the files in this directory are used as a starting template. This ensures every new project has:
+Use this example to understand common project files and directories. New
+projects created with `templar create` use the packaged skeleton, which includes:
 
 - Proper directory structure
 - Configuration files
@@ -66,14 +69,15 @@ Example database migration file showing how to create migrations.
 ### static/
 Placeholder for CSS, JavaScript, and image files.
 
-## Using This Skeleton
+## Creating a Project
 
-When a user creates a new Templar project with:
+Create a project with:
 ```bash
 templar create my-project
 ```
 
-The contents of this `skeleton/` directory are copied to create the new project structure.
+The CLI copies `src/templar/skeleton/` from the installed Templar package.
+Changes to this reference project do not alter the scaffold.
 
 ## Customizing the Skeleton
 
@@ -85,7 +89,7 @@ To modify what new projects look like:
 4. **Update `requirements.txt`** to change default dependencies
 5. **Modify `README.md`** to change project documentation
 
-Any changes made to files in this directory will be reflected in all newly created projects.
+To change the scaffold, update the packaged skeleton at `src/templar/skeleton/`.
 
 ## Example: Adding Authentication
 
@@ -101,4 +105,6 @@ All new projects will then include these features automatically.
 
 ---
 
-This skeleton ensures new Templar projects are production-ready with best practices built-in from the start.
+This reference project provides a runnable starting point. Review its
+configuration, secrets, database settings, and deployment topology before
+using it in production.

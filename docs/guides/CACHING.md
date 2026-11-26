@@ -9,7 +9,7 @@ Templar includes a high-performance caching layer supporting memory, filesystem,
 - **`MemoryCache`:** In-memory dictionary cache. Ideal for local development and single-process instances.
 - **`FileCache`:** Disk-persisted cache. Useful for persisting cached items between server restarts without external services.
 - **`RedisCache`:** High-performance distributed cache for production multi-worker environments (requires `pip install "templar[cache]"`).
-- **`NullCache`:** No-op cache useful for test environments.
+- **`NullCache`:** Selected automatically when caching is disabled.
 
 ---
 
@@ -19,28 +19,33 @@ Configure your cache backend in `templar.config.yml`:
 
 ```yaml
 dev:
+  cache_enabled: true
   cache_backend: memory
-  cache_ttl: 300  # Default TTL in seconds
 
 prod:
   cache_backend: redis
   cache_redis_url: ${REDIS_URL}  # e.g., redis://localhost:6379/0
   cache_namespace: myapp_prod
-  cache_ttl: 3600
 ```
+
+Disable caching with `cache_enabled: false`. Cache TTL is set per value with
+the `ttl` argument; there is no global `cache_ttl` setting.
 
 ---
 
 ## 3. Cache API Usage
 
-Access the configured cache instance directly from `templar.cache`:
+`TemplarServer` exposes the configured cache facade as `server.cache`. For
+standalone scripts, construct the provider from the active config and wrap it
+in a `Cache` facade:
 
 ```python
-from templar.cache import CacheManager
+from templar.cache import Cache, CacheManager
 from templar.Config import Config
 
 config = Config()
-cache = CacheManager.get_cache(config)
+provider = CacheManager(config.get_active_config()).provider
+cache = Cache(provider, namespace="myapp")
 
 # Store a value (with optional TTL in seconds)
 cache.set("weather_data_london", {"temp": 18, "condition": "Sunny"}, ttl=600)
@@ -61,13 +66,15 @@ cache.clear()
 
 ## 4. Cache Namespacing
 
-In shared Redis environments, Templar namespaces all keys to avoid collision with other projects or environments:
+The server cache facade namespaces keys. It hashes the configured
+`cache_namespace`, or the project root by default, and uses that digest as the
+key prefix. For a manually constructed facade, the namespace you pass is used
+as the prefix:
 
 ```python
-# In templar.config.yml:
-# cache_namespace: myproject_v1
-
-# Stored key in Redis: "myproject_v1:weather_data_london"
+# Manually constructed facade:
+# Cache(provider, namespace="myproject_v1")
+# Stored key: "myproject_v1:weather_data_london"
 ```
 
 Calling `cache.clear()` will only purge keys matching the configured namespace prefix.

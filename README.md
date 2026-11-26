@@ -38,11 +38,11 @@ Open `http://127.0.0.1:8000` in your browser. Your application is live!
 ## Key Features
 
 - **Pure Python UI Tree:** Compose views using Python classes (`Div`, `Heading`, `Paragraph`, `Form`, `Card`, `Alert`, `Badge`, `Modal`) instead of detached template files.
-- **Convention & Explicit Routing:** Automatic file-system routing (`templates/about.templar.py` -> `/about`, `templates/users/[username].templar.py` -> `/users/:username`) with optional explicit router support in `app.py`.
+- **Convention & Explicit Routing:** Automatic file-based routing (`templates/about.templar.py` -> `/about`) with explicit parameterized routes configured in `app.py`.
 - **Integrated Active Record ORM:** Lightweight query builder, model definitions, multi-engine support (SQLite, PostgreSQL, MySQL), and transactional migrations (`templar migrate`).
 - **Schema-Driven Forms & Validation:** Declarative form models with built-in email, length, regex validators, automated error reporting, and CSRF protection.
-- **Built-in Authentication & Sessions:** Encrypted session cookies, password hashing (PBKDF2/bcrypt), role-based and permission-based access control.
-- **Middleware Pipeline:** Extensible request/response lifecycle hooks with pre-configured security headers, rate limiting, and session verification.
+- **Built-in Authentication & Sessions:** Signed session cookies backed by server-side storage, PBKDF2-SHA256 password hashing, and role-based and permission-based access control.
+- **Middleware Pipeline:** Extensible request/response lifecycle hooks with session, POST CSRF, and authentication middleware.
 - **Multi-Backend Caching:** Unified caching API supporting Memory, File, and Redis providers with automatic namespace isolation.
 - **Interactive Developer CLI:** Rich terminal commands for route inspection (`templar routes`), config management (`templar config`), migrations (`templar migrate`), and live shell (`templar shell`).
 
@@ -119,12 +119,12 @@ article.save()
 
 ```python
 # forms/contact.py
-from templar.forms import Form, TextField, EmailField, TextAreaField, Required, Length
+from templar.forms import Form, TextField, EmailField, TextAreaField, Required, Length, Email
 
 class ContactForm(Form):
-    name = TextField("Your Name", required=True, validators=[Required(), Length(min_len=2)])
-    email = EmailField("Email Address", required=True, validators=[Required()])
-    message = TextAreaField("Message", required=True, validators=[Required(), Length(min_len=10)])
+    name = TextField("Your Name", required=True, validators=[Required(), Length(min=2)])
+    email = EmailField("Email Address", required=True, validators=[Required(), Email()])
+    message = TextAreaField("Message", required=True, validators=[Required(), Length(min=10)])
 
 # Validate in your template:
 form = ContactForm(data=request.form if request and request.method == "POST" else None)
@@ -153,6 +153,7 @@ Comprehensive guides and references are organized in the [`docs/`](docs/) direct
 - **[Middleware Pipeline](docs/guides/MIDDLEWARE.md)** – Request/response lifecycle hooks and custom middleware.
 - **[Caching Guide](docs/guides/CACHING.md)** – Memory, File, and Redis cache backends and cache API usage.
 - **[Configuration & Environments](docs/guides/CONFIGURATION.md)** – `templar.config.yml` schema, multi-environment profiles, and secret substitution.
+- **[Templar Studio](docs/guides/STUDIO.md)** – Browser-based project inspection pages and current limitations.
 - **[Testing Applications](docs/guides/TESTING.md)** – Testing templates, forms, routes, and models with `pytest`.
 - **[CLI Reference](docs/guides/CLI_REFERENCE.md)** – Comprehensive CLI commands reference.
 
@@ -167,7 +168,7 @@ Comprehensive guides and references are organized in the [`docs/`](docs/) direct
 
 ## Testing
 
-Templar includes a comprehensive test suite with 187 unit and integration tests verifying ORM operations, HTTP framing, routing, security headers, and CLI workflows.
+Templar includes unit and integration tests for ORM operations, HTTP framing, routing, security, and CLI workflows.
 
 To run the full test suite locally:
 

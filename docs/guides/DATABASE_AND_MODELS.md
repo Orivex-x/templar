@@ -145,12 +145,17 @@ templar migrate status
 templar migrate create add_articles_table --type create_table
 ```
 
-This generates a timestamped migration script in `db/migrations/`.
+This generates a timestamped migration script in the configured
+`migrations_dir` (default: `migrations/` in the project root).
 
 ### Applying Pending Migrations
 ```bash
-templar migrate run
+templar migrate run --step 10
 ```
+
+`templar migrate run` applies one pending migration by default. Choose a
+`--step` count large enough to include the pending migrations you intend to
+apply.
 
 ### Rolling Back Migrations
 ```bash

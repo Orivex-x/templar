@@ -312,6 +312,21 @@ def test_package_artifact_pack_and_publish_needs_no_signing_key(tmp_path):
     assert (tmp_path / "registry" / "demo" / "1.0.0" / "templates" / "index.txt").read_text() == "hello"
 
 
+def test_pack_excludes_existing_artifact_when_output_is_inside_source(tmp_path):
+    source = tmp_path / "package"
+    source.mkdir()
+    (source / "manifest.json").write_text(__import__("json").dumps(manifest()))
+    (source / "template.templar.py").write_text("def render(**kwargs): return None\n")
+    output = source / "dist" / "package.json"
+    manager = MarketplaceManager(tmp_path / "registry")
+
+    manager.pack(source, output)
+    artifact = manager.pack(source, output)
+    packed = __import__("json").loads(artifact.read_text())
+
+    assert set(packed["files"]) == {"template.templar.py"}
+
+
 def test_remote_publish_uploads_authenticated_manifest_and_files(tmp_path, monkeypatch):
     artifact = tmp_path / "demo.json"
     artifact.write_text(__import__("json").dumps({"manifest": manifest(), "files": {"asset.txt": "aGVsbG8="}}))

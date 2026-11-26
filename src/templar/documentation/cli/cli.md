@@ -16,6 +16,11 @@ a supported invocation.
 templar create my-site
 cd my-site
 python3 -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# If Templar is not available from your package index, install it from source:
+# Replace /path/to/templar with the source checkout path.
+python3 -m pip install -e "/path/to/templar[all]"
 python3 -m pip install -r requirements.txt
 templar run
 ```

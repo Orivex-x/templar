@@ -109,13 +109,15 @@ class MarketplaceManager:
         if not isinstance(manifest.get("name"), str) or not SemVer.is_valid(manifest.get("version")):
             raise ValueError("Package manifest must contain a string name and a valid semantic version")
 
+        out_file = Path(output).resolve()
         encoded_files = {}
 
         for source_file in src.rglob("*"):
-            if source_file == manifest_path or not source_file.is_file():
+            resolved_source = source_file.resolve()
+            if resolved_source == manifest_path or resolved_source == out_file or not source_file.is_file():
                 continue
 
-            if source_file.is_symlink() or src not in source_file.resolve().parents:
+            if source_file.is_symlink() or src not in resolved_source.parents:
                 raise ValueError(f"Package files must not escape the source directory: {source_file}")
 
             relative_name = source_file.relative_to(src).as_posix()
@@ -127,8 +129,8 @@ class MarketplaceManager:
 
             encoded_files[relative_name] = base64.b64encode(content.encode("utf-8")).decode("ascii")
 
-        out_file = Path(output)
         artifact = self._package_artifact(manifest, encoded_files)
+        out_file.parent.mkdir(parents=True, exist_ok=True)
         out_file.write_text(json.dumps(artifact, sort_keys=True, indent=2), encoding="utf-8")
 
         return out_file

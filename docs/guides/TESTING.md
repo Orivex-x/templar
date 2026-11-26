@@ -31,20 +31,18 @@ my-app/
 Templar templates export a `render()` function that returns UI elements (such as `Div`, `Heading`, or `Paragraph`). You can test templates directly by invoking `render()` with mock contexts or arguments:
 
 ```python
-import pytest
-from templates.index import render
+import importlib.util
+from pathlib import Path
 
-def test_index_page_guest():
-    element = render(request=None, user=None)
-    html = str(element)
-    assert "Welcome to Templar!" in html
-    assert "Guest" in html
+template_path = Path("templates/index.templar.py")
+spec = importlib.util.spec_from_file_location("project_index", template_path)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
 
-def test_index_page_authenticated_user():
-    user = {"username": "alice"}
-    element = render(request=None, user=user)
-    html = str(element)
-    assert "Hello, alice!" in html
+def test_index_template_renders():
+    element = module.render()
+    html = element.render()
+    assert "Build better web apps." in html
 ```
 
 ---
@@ -54,11 +52,11 @@ def test_index_page_authenticated_user():
 Forms can be instantiated with dictionary payloads to verify field validation, constraints, and error messages:
 
 ```python
-from templar.forms import Form, TextField, EmailField, Required, Length
+from templar.forms import Form, TextField, EmailField, Required, Length, Email
 
 class ContactForm(Form):
-    name = TextField(label="Name", required=True, validators=[Required(), Length(min_len=2)])
-    email = EmailField(label="Email", required=True, validators=[Required()])
+    name = TextField(label="Name", required=True, validators=[Required(), Length(min=2)])
+    email = EmailField(label="Email", required=True, validators=[Required(), Email()])
 
 def test_contact_form_valid():
     form = ContactForm(data={"name": "Alice", "email": "alice@example.com"})
@@ -84,10 +82,10 @@ from templar.Router import Router
 def test_route_resolution():
     config = Config()
     router = Router(config)
-    router.add("/profile/{username}", "user_profile")
+    router.add("/profile/<username>", "user_profile")
 
     route, params = router.match("/profile/johndoe")
-    assert route == "user_profile"
+    assert route == "user_profile.templar.py"
     assert params["username"] == "johndoe"
 ```
 
@@ -99,33 +97,31 @@ Active record models and queries can be tested using an in-memory SQLite databas
 
 ```python
 import pytest
-from templar.db.Database import Database
-from templar.auth.User import User
+from templar.db import create_database, db
+from templar.db.Models import Model
+
+class User(Model):
+    _table = "users"
+    _fields = {
+        "id": int,
+        "username": str,
+        "email": str,
+    }
 
 @pytest.fixture(autouse=True)
 def setup_test_db(monkeypatch):
-    db = Database(engine="sqlite", uri=":memory:")
-    db.execute("""
-        CREATE TABLE users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            email TEXT NOT NULL,
-            password_hash TEXT NOT NULL,
-            is_active INTEGER DEFAULT 1,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    monkeypatch.setattr("templar.db.Database.get_default", lambda: db)
-    return db
+    database = create_database({"db_engine": "sqlite", "db_uri": ":memory:"})
+    monkeypatch.setattr(db, "_default_database", database)
+    yield
+    database.close()
 
 def test_user_creation_and_query():
-    user = User(username="alice", email="alice@example.com", password_hash="hashed_secret")
+    user = User(username="alice", email="alice@example.com")
     user.save()
 
     retrieved = User.objects().filter(username="alice").first()
     assert retrieved is not None
-    assert retrieved["email"] == "alice@example.com"
+    assert retrieved.email == "alice@example.com"
 ```
 
 ---

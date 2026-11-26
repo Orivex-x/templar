@@ -44,16 +44,16 @@ templar --help
 Templar includes optional dependency bundles for specific backend providers:
 
 ```bash
-# Database drivers (psycopg2-binary, pymysql, etc.)
+# Database drivers (psycopg2-binary, mysql-connector-python)
 pip install -e ".[db]"
 
-# Authentication & cryptography helpers (bcrypt, cryptography)
+# Optional auth/cryptography integrations (built-in password hashing uses PBKDF2)
 pip install -e ".[auth]"
 
 # Cache backends (redis)
 pip install -e ".[cache]"
 
-# Development & test tooling (pytest, pytest-cov, black, ruff)
+# Development & test tooling (pytest, pytest-cov, black, flake8, mypy)
 pip install -e ".[dev]"
 
 # Install all optional extras

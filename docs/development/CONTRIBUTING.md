@@ -58,7 +58,7 @@ python3 -m compileall -q src
 1. **Clean Package Layout:** All distributable source code resides in `src/templar/`.
 2. **Skeleton Integrity:** Starter files in `src/templar/skeleton/` must remain clean and free of local development artifacts or test databases.
 3. **Thread Safety:** `TemplarServer` is multi-threaded. Scoped mutable request state must reside on request contexts, never on framework singletons.
-4. **Strict HTTP Framing:** Templar strictly rejects invalid `Transfer-Encoding` headers, duplicate `Content-Length`/`Host` headers, and enforces request body size limits.
+4. **Strict HTTP Framing:** Templar rejects `Transfer-Encoding`, conflicting `Content-Length` values, and ambiguous duplicate `Host` headers, and enforces request body size limits.
 
 ---
 

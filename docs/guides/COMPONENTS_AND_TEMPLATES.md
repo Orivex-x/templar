@@ -39,7 +39,7 @@ Templar provides standard HTML elements as Python classes in `templar.core.eleme
 
 | Element Class | HTML Tag | Common Arguments / Props |
 | :--- | :--- | :--- |
-| `Div` | `<div>` | `content`, `id`, `classes`, `style`, `attributes` |
+| `Div` | `<div>` | `content`, `id`, `classes`, `css=CSS(...)`, HTML attributes such as `title` |
 | `Section` | `<section>` | `content`, `id`, `classes` |
 | `Article` | `<article>` | `content`, `id`, `classes` |
 | `Main` | `<main>` | `content`, `id`, `classes` |
@@ -49,9 +49,9 @@ Templar provides standard HTML elements as Python classes in `templar.core.eleme
 | `Anchor` | `<a>` | `content`, `href`, `target`, `classes` |
 | `Button` | `<button>` | `content`, `type="button"`, `disabled`, `classes` |
 | `Input` | `<input>` | `type="text"`, `name`, `value`, `placeholder`, `disabled` |
-| `Image` | `<img>` | `src`, `alt`, `width`, `height` |
+| `Img` | `<img>` | `src`, `alt`, `width`, `height` |
 | `Table`, `Tr`, `Th`, `Td` | `<table>`, `<tr>`, etc. | `content`, `classes` |
-| `List`, `ListItem` | `<ul>`/`<ol>`, `<li>` | `content`, `ordered=False` |
+| `UnorderedList`, `OrderedList`, `ListItem` | `<ul>`, `<ol>`, `<li>` | `content`, `classes` |
 
 ### Element Composition Example
 
@@ -60,12 +60,13 @@ from templar.core.elements.Div import Div
 from templar.core.elements.Heading import Heading
 from templar.core.elements.Paragraph import Paragraph
 from templar.core.elements.Anchor import Anchor
-from templar.core.elements.List import List, ListItem
+from templar.core.elements.UnorderedList import UnorderedList
+from templar.core.elements.ListItem import ListItem
 
 ui = Div([
     Heading("Features", level=2),
     Paragraph("Why developers choose Templar:"),
-    List([
+    UnorderedList([
         ListItem("Pure Python syntax"),
         ListItem("Component-based hierarchy"),
         ListItem("Integrated security and forms"),
@@ -121,13 +122,15 @@ Dialog overlay component:
 
 ```python
 from templar.core.components import Modal
+from templar.core.elements.Heading import Heading
 from templar.core.elements.Paragraph import Paragraph
-from templar.core.elements.Button import Button
+from templar.core.components import Button
 
 modal = Modal([
+    Heading("Confirm Action", level=2),
     Paragraph("Are you sure you want to delete this resource?"),
     Button("Confirm Delete", variant="danger"),
-], title="Confirm Action", show=True, size="md")
+], show=True, size="md")
 ```
 
 ### 5. `Spinner`
@@ -150,6 +153,7 @@ from templar.core.elements.Div import Div
 from templar.core.elements.Heading import Heading
 from templar.core.elements.Paragraph import Paragraph
 from templar.core.elements.Anchor import Anchor
+from templar.core.Css import CSS
 
 class UserProfileCard(Div):
     """Custom reusable profile card component."""
@@ -158,7 +162,10 @@ class UserProfileCard(Div):
         classes = ["user-profile-card", f"role--{role.lower()}"]
         
         content = [
-            Div(classes=["avatar-container"], style={"background-image": f"url('{avatar_url}')"} if avatar_url else None),
+            Div(
+                classes=["avatar-container"],
+                css=CSS({"background-image": f"url('{avatar_url}')"}) if avatar_url else None,
+            ),
             Heading(username, level=3),
             Paragraph(f"Email: {email}", classes=["text-muted"]),
             Paragraph(f"Role: {role.title()}", classes=["badge", "badge-info"]),
@@ -183,11 +190,14 @@ def render(**kwargs):
     return UserProfileCard(username="alice", email="alice@example.com", role="admin")
 ```
 
+For the profile link to resolve, register a matching explicit route in
+`app.py`, such as `router.add("/users/<username>", "users/profile")`.
+
 ---
 
 ## Styling & Layout Themes
 
 Templar supports:
 1. **Utility & Custom CSS Classes:** Pass class lists via `classes=["card", "shadow-sm"]`.
-2. **Inline Style Objects:** Modify `element.style.set("property", "value")` or `style={"color": "#333"}`.
+2. **Scoped CSS:** Pass a `CSS` object with `css=CSS({"color": "#333"})`, or update an element's scoped stylesheet with `element.style.set("color", "#333")`.
 3. **Themes:** Define application color palettes in `themes/light.templar.py` and `themes/dark.templar.py`.

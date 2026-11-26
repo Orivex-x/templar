@@ -10,6 +10,14 @@ with the CLI so they receive the currently bundled scaffold.
 python3 -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+```
+
+The requirements file includes `templar[all]`. After activating the
+environment, install Templar from the source checkout first if it is not
+available from your package index, then install the project requirements:
+
+```sh
+python3 -m pip install -e "/path/to/templar[all]"
 python3 -m pip install -r requirements.txt
 templar run
 ```

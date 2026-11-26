@@ -103,4 +103,6 @@ All new projects will then include these features automatically.
 
 ---
 
-This skeleton ensures new Templar projects are production-ready with best practices built-in from the start.
+This skeleton provides a runnable starting point. Review its configuration,
+secrets, database settings, and deployment topology before using it in
+production.

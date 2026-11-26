@@ -1,5 +1,10 @@
 # Deployment Guide
 
+The project requirements include `templar[all]`. The package is currently
+documented as source-only rather than published on PyPI, so deployment builds
+must have an installable Templar wheel or an internal package index available;
+otherwise `pip install -r requirements.txt` cannot install the framework.
+
 ## Table of Contents
 - [Development to Production](#development-to-production)
 - [Docker Deployment](#docker-deployment)
@@ -15,11 +20,11 @@ Create a `.env` file for production settings:
 
 ```env
 TEMPLAR_ENV=prod
-TEMPLAR_HOST=0.0.0.0
+TEMPLAR_HOST=127.0.0.1
 TEMPLAR_PORT=8000
 TEMPLAR_DEBUG=false
 TEMPLAR_SECRET_KEY=your-very-secure-random-key-here
-DATABASE_URL=postgresql://user:password@host:5432/dbname
+DATABASE_URL=postgresql://user:password@db-host:5432/dbname
 REDIS_URL=redis://localhost:6379/0
 ```
 
@@ -28,17 +33,19 @@ Update `templar.config.yml`:
 ```yaml
 prod:
   mode: prod
-  host: 0.0.0.0
+  host: 127.0.0.1
   port: 8000
   debug: false
   deployment_domain: yourdomain.com
   session_secret: ${TEMPLAR_SECRET_KEY}
+  session_backend: redis
+  session_redis_url: ${REDIS_URL}
   db_engine: postgresql
   db_uri: ${DATABASE_URL}
   cache_backend: redis
   cache_redis_url: ${REDIS_URL}
-  ssl_cert_path: /etc/ssl/certs/cert.pem
-  ssl_key_path: /etc/ssl/private/key.pem
+  gzip: false
+  tls_terminated_by_proxy: true
 ```
 
 Templar resolves `${NAME}` placeholders for the selected environment from the
@@ -72,17 +79,21 @@ to another.
 
 ### 2. Database Setup
 
-Run migrations before deployment:
+Run migrations as a deployment/release step, after runtime configuration and
+database access are available. The CLI runs one pending migration by default;
+set `--step` to the number of pending migrations to apply:
 
 ```bash
-templar migrate run
+templar migrate run --step 10
 ```
 
-Verify all tables are created:
+The configuration above is for the Nginx TLS-termination setup below: Templar
+binds to loopback and trusts the explicitly configured proxy termination.
+Alternatively, configure Templar with both `ssl_cert_path` and `ssl_key_path`
+to terminate TLS itself, and configure any upstream proxy to connect to it
+over HTTPS.
 
-```bash
-python -c "from templar.db.Database import Database; db = Database(...); print(db.fetchall('SELECT name FROM sqlite_master WHERE type=\"table\"'))"
-```
+Check the migration state with `templar migrate status`.
 
 ### 3. Static Files
 
@@ -93,7 +104,8 @@ mkdir -p static_dist
 cp -r static/* static_dist/
 ```
 
-Serve static files from Nginx (not from Templar app).
+For this deployment, serve static files from Nginx. Templar can also serve
+files from the configured `static/` directory under `/static/`.
 
 ### 4. SSL Certificates
 
@@ -104,9 +116,9 @@ Obtain SSL certificates (Let's Encrypt recommended):
 sudo certbot certonly --standalone -d yourdomain.com
 
 # Copy to secure location
-sudo cp /etc/letsencrypt/live/yourdomain.com/fullchain.pem /etc/ssl/certs/
-sudo cp /etc/letsencrypt/live/yourdomain.com/privkey.pem /etc/ssl/private/
-sudo chmod 600 /etc/ssl/private/privkey.pem
+sudo cp /etc/letsencrypt/live/yourdomain.com/fullchain.pem /etc/ssl/certs/cert.pem
+sudo cp /etc/letsencrypt/live/yourdomain.com/privkey.pem /etc/ssl/private/key.pem
+sudo chmod 600 /etc/ssl/private/key.pem
 ```
 
 ---
@@ -156,15 +168,17 @@ COPY . .
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Run migrations
-RUN templar migrate run
-
 # Expose port
 EXPOSE 8000
 
 # Start server
 CMD ["templar", "run", "--prod"]
 ```
+
+Do not run migrations in the image build: run
+`templar migrate run --step N` as a deployment step using the runtime
+configuration and database connection, before routing traffic to the new
+release.
 
 ### docker-compose.yml
 
@@ -175,11 +189,12 @@ services:
   app:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       TEMPLAR_ENV: prod
+      TEMPLAR_HOST: 0.0.0.0
       TEMPLAR_SECRET_KEY: ${TEMPLAR_SECRET_KEY}
-      DATABASE_URL: postgresql://templar:password@db:5432/templar
+      DATABASE_URL: postgresql://templar:${POSTGRES_PASSWORD}@db:5432/templar
       REDIS_URL: redis://redis:6379/0
     depends_on:
       - db
@@ -187,12 +202,14 @@ services:
     volumes:
       - ./logs:/app/logs
       - ./uploads:/app/uploads
+      - /etc/letsencrypt/live/yourdomain.com/fullchain.pem:/etc/ssl/certs/cert.pem:ro
+      - /etc/letsencrypt/live/yourdomain.com/privkey.pem:/etc/ssl/private/key.pem:ro
 
   db:
     image: postgres:15
     environment:
       POSTGRES_USER: templar
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: templar
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -202,21 +219,45 @@ services:
     volumes:
       - redis_data:/data
 
-  nginx:
-    image: nginx:alpine
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./static_dist:/usr/share/nginx/html/static:ro
-      - /etc/ssl/certs:/etc/ssl/certs:ro
-      - /etc/ssl/private:/etc/ssl/private:ro
-
 volumes:
   postgres_data:
   redis_data:
 ```
+
+This Compose example uses a host-installed Nginx, not an Nginx container. Set
+the production config's `host` to `0.0.0.0`, `ssl_cert_path` to
+`/etc/ssl/certs/cert.pem`, and `ssl_key_path` to
+`/etc/ssl/private/key.pem`; do not set `tls_terminated_by_proxy: true` for
+this direct-TLS arrangement. The published app port is bound to host loopback
+only. For this Compose topology, use HTTPS for the Nginx upstream and verify
+Templar's certificate; the Nginx example below instead shows the separate
+same-host, proxy-termination setup.
+
+```nginx
+upstream templar_app {
+    server 127.0.0.1:8000;
+}
+
+server {
+    listen 443 ssl;
+    server_name yourdomain.com;
+    ssl_certificate /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/private/key.pem;
+
+    location / {
+        proxy_pass https://templar_app;
+        proxy_ssl_server_name on;
+        proxy_ssl_name yourdomain.com;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Do not proxy to the container's loopback interface or publish its plaintext
+port publicly.
 
 ### Build and Deploy
 
@@ -261,7 +302,7 @@ Description=Templar Web Application
 After=network.target
 
 [Service]
-Type=notify
+Type=simple
 User=www-data
 WorkingDirectory=/var/www/templar
 EnvironmentFile=/var/www/templar/.env
@@ -342,27 +383,20 @@ sudo systemctl reload nginx
 
 ## Cloud Platforms
 
-### Heroku
+Templar production requires either TLS certificates configured directly in
+Templar or an explicitly configured TLS-terminating proxy on a loopback
+connection. Managed platform routers that forward traffic to a non-loopback
+application process do not satisfy that proxy mode. The examples below are
+deployment outlines, not ready-to-run production configurations; use a
+compatible TLS topology and confirm the platform's bind/port requirements
+before deploying.
 
-Create `Procfile`:
-
-```
-web: templar run --prod
-release: templar migrate run
-```
-
-Create `runtime.txt`:
-
-```
-python-3.11.0
-```
-
-Deploy:
-
-```bash
-heroku create myapp
-git push heroku main
-```
+Templar does not currently provide a platform adapter for managed routers
+that require binding to an externally assigned port (for example, Heroku's
+`PORT`) or connect to a non-loopback interface. Setting `TEMPLAR_PORT` alone
+does not satisfy the production TLS-boundary checks. Do not use these as
+direct deployment targets without a supported adapter or a compatible
+loopback TLS proxy topology.
 
 ### AWS EC2
 
@@ -384,31 +418,6 @@ pip install -r requirements.txt
 
 # Configure and start
 # ... (follow Templar + Nginx setup above)
-```
-
-### DigitalOcean App Platform
-
-Create `app.yaml`:
-
-```yaml
-name: templar-app
-services:
-- name: web
-  github:
-    repo: username/templar
-    branch: main
-  build_command: pip install -r requirements.txt && templar migrate run
-  http_port: 8000
-  envs:
-  - key: TEMPLAR_ENV
-    value: prod
-  - key: DATABASE_URL
-    scope: RUN_AND_BUILD_TIME
-    value: ${db.connection_string}
-databases:
-- name: db
-  engine: PG
-  version: "15"
 ```
 
 ---

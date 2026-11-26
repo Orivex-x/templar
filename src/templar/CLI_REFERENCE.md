@@ -8,15 +8,23 @@ exact parser help from the installed version.
 | `create NAME` | Create a project from the bundled skeleton. | `templar create my-site` |
 | `new NAME` | Alias for `create`. | `templar new my-site` |
 | `run` | Start the project server. Supports `--prod`, `--host`, `--port`, and `--theme`. | `templar run --port 8080` |
+| `studio` | Launch the browser-based project inspector. | `templar studio` |
 | `config [show\|activate\|set]` | Inspect, select, or update project configuration. | `templar config activate prod` |
 | `migrate ACTION` | Manage migrations: `status`, `run`, `rollback`, `create`, or `user-schema`. | `templar migrate run` |
 | `preview TEMPLATE` | Render a template in the terminal. | `templar preview index` |
-| `__templar_studio_routes.py` | Show discovered and explicit routes. | `templar routes` |
-| `shell` | Open a Python shell with project renderer, router, and config objects. | `templar shell` |
+| `routes` | Show discovered and explicit routes. | `templar routes` |
+| `shell` | Open a terminal Python REPL with project renderer, router, and config objects. | `templar shell` |
 | `deploy` | Stage and deploy through the Docker or SSH provider. | `templar deploy --provider docker --image my-site` |
 | `install-completion` | Install user-scoped completion for Bash, zsh, Fish, or PowerShell. | `templar install-completion --shell fish` |
 | `marketplace ACTION` | Publish and install marketplace packages; see the commands below. | `templar marketplace install widgets --version 1.2.0` |
 | `help [COMMAND]` | Display Rich CLI help. | `templar help migrate` |
+
+Studio uses the active configuration's `host` and `studio_port` (default
+`8765`) and opens at `/studio`. Its database page can run all pending migrations
+in one click, and its request-log and database views may contain sensitive
+project data. See
+the [Studio guide](../../docs/guides/STUDIO.md) for page details and safety
+notes.
 
 ### Marketplace commands
 
@@ -76,11 +84,14 @@ templar marketplace publish ./dist/my-package.json
 ```
 
 Publishing prompts for your marketplace account credentials (or accepts
-`--username`). The password is not saved. Marketplace package names belong to
-the account that first publishes them, and releases are immutable. Use HTTPS
-for remote registries; only localhost development registries may use HTTP.
-Override the built-in registry for a hosted deployment with
-`TEMPLAR_MARKETPLACE_API_URL=https://marketplace.example/api`.
+`--username`). The password is not saved. Ownership and release immutability
+are registry-side policies; this client does not enforce them. The Templar
+package supplies the registry endpoint internally; application users do not
+need to configure a marketplace URL. Hosted registries use HTTPS;
+localhost development registries may use HTTP.
+To use a different hosted registry, set `TEMPLAR_MARKETPLACE_API_URL` in the
+environment to its HTTPS API base URL; this is an environment override, not a
+project YAML setting.
 
 Install a package and its dependencies with:
 
@@ -89,10 +100,14 @@ templar marketplace install my-package --version 1.0.0
 ```
 
 Package artifacts and metadata are validated before installation. Downloads
-are public and use HTTPS to protect package integrity in transit. Before
-downloading, the CLI checks the registry's ClamAV scan status and timestamp;
-it refuses packages without a clean result. The install result shows
-the scanner version and any static-review findings. Installed files are copied
+are public. The CLI requires HTTPS for hosted registries; its built-in
+localhost development endpoint uses HTTP. The Templar package does not scan
+releases itself. For remote packages, it relies on scan metadata from the
+registry and refuses a download unless the registry reports a clean result;
+the install result shows the reported scanner version and any static-review
+findings. Locally cached packages without a configured remote have no remote
+scan report to verify. Confirm the scanning policy with the registry provider.
+Installed files are copied
 into the project's directory selected by the package type; those
 directories can be customized with `templates_dir`, `themes_dir`,
 `components_dir`, and `utilities_dir`. Package publishing and installation use

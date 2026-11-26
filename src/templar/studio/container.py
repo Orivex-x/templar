@@ -33,7 +33,7 @@ def build_navigation(active_page: str):
     )
 
 
-def build_shell(content, active_page: str):
+def build_container(content, active_page: str):
     sidebar = build_navigation(active_page)
 
     main = Div(

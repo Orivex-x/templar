@@ -3,7 +3,7 @@ from templar.studio.navigation import (
     get_navigation_item,
 )
 
-from templar.studio.shell import build_shell
+from templar.studio.container import build_container
 
 from templar.studio.pages import (
     render_overview,
@@ -37,4 +37,4 @@ def build_studio_page(page_id: str = DEFAULT_PAGE, *, cli=None):
         content = render_page()
 
 
-    return build_shell(content=content, active_page=item.id)
+    return build_container(content=content, active_page=item.id)

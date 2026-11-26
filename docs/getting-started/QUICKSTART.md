@@ -1,6 +1,6 @@
 # Quickstart Guide
 
-This tutorial walks through creating a full-stack Templar web application with custom pages, dynamic routing, database models, and forms.
+This tutorial walks through creating a Templar web application with custom pages, a database model, and a validated form.
 
 ---
 
@@ -60,7 +60,8 @@ def render(**kwargs):
     ], id="about-page")
 ```
 
-Templar immediately maps this template to `http://127.0.0.1:8000/about`!
+When you start the server with `templar run`, this template is mapped to
+`http://127.0.0.1:8000/about`.
 
 ---
 
@@ -95,12 +96,12 @@ class PostForm(Form):
     title = TextField(
         label="Post Title",
         required=True,
-        validators=[Required(), Length(min_len=3, max_len=100)]
+        validators=[Required(), Length(min=3, max=100)]
     )
     content = TextAreaField(
         label="Post Content",
         required=True,
-        validators=[Required(), Length(min_len=10)]
+        validators=[Required(), Length(min=10)]
     )
     author = TextField(
         label="Author Name",
@@ -111,7 +112,7 @@ class PostForm(Form):
 
 ---
 
-## 6. Create a Dynamic Route with Form Submission
+## 6. Create a Route with Form Submission
 
 Create a template at `templates/create-post.templar.py`:
 
@@ -179,7 +180,7 @@ templar config show active
 
 You've built a full-stack Python web application with:
 - Native Python templates (`render()`)
-- Dynamic URL routing
+- File-based URL routing
 - Active Record database persistence
 - Validated HTML forms with CSRF protection
 

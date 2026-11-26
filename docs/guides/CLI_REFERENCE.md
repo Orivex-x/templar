@@ -14,11 +14,16 @@ The `templar` executable provides project generation, runtime servers, database 
 | `templar routes` | Display table of all registered and discovered routes | `templar routes` |
 | `templar config <action>` | Inspect, update, or activate configuration profiles | `templar config activate prod` |
 | `templar migrate <action>` | Manage database migrations (status, run, rollback, create) | `templar migrate run` |
+| `templar marketplace <action>` | Pack, publish, or install Marketplace packages | `templar marketplace install widgets` |
+| `templar studio` | Launch the browser-based project inspector | `templar studio` |
 | `templar preview <template>` | Render a template directly in the terminal | `templar preview index` |
-| `templar shell` | Launch an interactive Python shell with loaded project context | `templar shell` |
+| `templar shell` | Launch an interactive Python REPL in the terminal | `templar shell` |
 | `templar deploy` | Automated deployment via Docker or SSH providers | `templar deploy --provider docker` |
 | `templar install-completion` | Install shell autocompletion for Bash, zsh, Fish, PowerShell | `templar install-completion --shell zsh` |
 | `templar help [cmd]` | Display detailed help for a specific command | `templar help migrate` |
+
+See the [Templar Studio guide](STUDIO.md) for its pages, current limitations,
+network binding, and data-safety notes.
 
 ---
 
@@ -37,24 +42,28 @@ Starts the HTTP server.
 
 **Options:**
 - `--host <ip>`: Bind IP address (default: from config)
-- `--port <int>`: Bind port number (default: `8000`)
-- `--prod`: Run in production mode with debug mode disabled
-- `--theme <name>`: Override default theme (`light` or `dark`)
+- `--port <int>`: Bind port number (defaults to the active profile; the generated dev profile uses `8000`)
+- `--prod`: Select the `prod` configuration profile for this run; debug behavior follows that profile
+- `--theme <name>`: Override the active profile's theme with a theme available in the configured themes directory
 
 ```bash
 # Run locally on custom port
 templar run --port 3000
 
-# Run in production mode
-templar run --prod --host 0.0.0.0 --port 80
+# Run in production mode using the configured production profile
+templar run --prod
 ```
+
+Configure the production profile for direct TLS or a loopback-bound
+TLS-terminating proxy before running this command; do not expose a plaintext
+production bind.
 
 ---
 
 ## 2. Route Inspection
 
 ### `templar routes`
-Scans the `templates/` folder and `app.py` router definitions, displaying a formatted table of all active routes, their template files, and parameter types.
+Scans the `templates/` folder and `app.py` router definitions, displaying each route pattern, its target template, whether it is the default route, and whether the template exists.
 
 ```bash
 templar routes
@@ -105,21 +114,24 @@ templar migrate status
 ```
 
 ### `templar migrate create <name> [--type <type>]`
-Creates a new migration file in `db/migrations/`.
+Creates a new migration file in the configured `migrations_dir` (default:
+`migrations/` in the project root).
 
 ```bash
 templar migrate create add_users_table --type create_table
 ```
 
 ### `templar migrate run`
-Executes all pending migrations in chronological order inside a migration transaction.
+Executes one pending migration by default. Use `--step N` to execute up to
+`N` pending migrations in chronological order.
 
 ```bash
-templar migrate run
+templar migrate run --step 10
 ```
 
 ### `templar migrate rollback [--step <int>]`
-Rolls back the last applied migration (or multiple steps).
+Rolls back the latest migration batch by default. `--step N` rolls back that
+batch and the preceding `N - 1` batches.
 
 ```bash
 templar migrate rollback --step 1
@@ -137,7 +149,9 @@ templar migrate user-schema
 ## 5. Interactive Shell
 
 ### `templar shell`
-Launches an interactive Python shell pre-loaded with `__templar_studio_config.py`, `router`, `renderer`, `db`, and `User` models for rapid testing and debugging.
+Launches an interactive Python shell with `renderer`, `router`, `config`,
+`templates_directory`, `themes_directory`, and `static_directory` available.
+It does not load a database connection or `User` models automatically.
 
 ```bash
 templar shell
@@ -153,35 +167,47 @@ API. The CLI has the marketplace API URL built in
 `templar.config.yml`. Package sources are directories containing
 `manifest.json` and the files to install.
 The manifest must declare a `type`: `template`, `utility`, `theme`, or
-`component`. Package files are copied into the matching project directory:
-`templates/`, `utilities/`, `themes/`, or `components/`. Place files in the
-package relative to that destination (for example, put `dark.templar.py` at
-the package root for a theme package).
+`component`. Install keeps each downloaded release in the project's
+`templar_packages/<name>/<version>/` cache, including its manifest, and also
+copies the package files into the active project directory selected by type:
+`templates/`, `utilities/`, `themes/`, or `components/`. The cache is for the
+downloaded package copy; the type-specific directory is where the project uses
+the files. For example, `templar run` discovers `*.templar.py` templates as
+routes, Templar loads the configured theme from `themes/`, and components and
+utilities can be imported and used by application code. Place package files
+relative to the destination (for example, put `dark.templar.py` at the package
+root for a theme package), not inside a repeated `themes/` or other destination
+folder.
 
 ```bash
 templar marketplace pack ./my-package ./dist/my-package.json
 templar marketplace publish ./dist/my-package.json
 ```
 
-Package versions are immutable. Install a package and its dependencies with:
+Install a package and its dependencies with:
 
 ```bash
 templar marketplace install my-package --version 1.0.0
 ```
 
 Publishing requires a marketplace account. The CLI prompts for your username
-and password for each publish and does not save the password. The first
-publisher to claim a package name owns it; only that account can publish later
-versions. Hosted registries must use HTTPS. Set
-`TEMPLAR_MARKETPLACE_API_URL=https://marketplace.example/api` in the
-environment only when using a different hosted registry; do not put registry
-credentials or URLs in `templar.config.yml`.
+and password for each publish and does not save the password. Ownership and
+release immutability are registry-side policies; this client does not enforce
+them. The Templar
+package supplies the registry endpoint internally; application users do not
+need to configure a marketplace URL. Hosted registries use HTTPS;
+localhost development registries may use HTTP.
+To use a different hosted registry, set `TEMPLAR_MARKETPLACE_API_URL` in the
+environment to its HTTPS API base URL; this is an environment override, not a
+project YAML setting.
 
-The marketplace scans each decoded file with ClamAV before storing a release.
-The CLI checks for a clean scan result before downloading and reports the scan
-engine, timestamp, and static-review findings. Releases without a clean result
-are not listed or installable. Malware detection and static checks are not a
-guarantee that package code is safe.
+The Templar package does not scan releases itself. For remote packages, the
+CLI relies on scan metadata from the registry and refuses a download unless
+the registry reports a clean result; it reports the scan engine, timestamp,
+and static-review findings. Locally cached packages without a configured
+remote have no remote scan report to verify. Confirm the scanning policy with
+the registry provider. Malware detection and static checks are not a guarantee
+that package code is safe.
 
 ### Marketplace command list
 

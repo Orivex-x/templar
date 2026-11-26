@@ -19,13 +19,14 @@ If you are new to Templar, start here to set up your environment and create your
 Comprehensive guides covering every feature and subsystem for building full-stack applications:
 
 - **[Components & Templates](guides/COMPONENTS_AND_TEMPLATES.md)** – Pure-Python UI construction, built-in components (`Card`, `Alert`, `Badge`, `Modal`), custom reusable elements, and styling.
-- **[Routing & URLs](guides/ROUTING.md)** – Dynamic file-based routing (`*.templar.py`), route parameters, explicit router configuration, and redirects.
+- **[Routing & URLs](guides/ROUTING.md)** – File-based routes from `*.templar.py` templates, explicit parameterized routes, and redirects.
 - **[Forms & Validation](guides/FORMS.md)** – Schema-driven form definitions, built-in field types, custom validators, and automated CSRF protection.
 - **[Database & Models (ORM)](guides/DATABASE_AND_MODELS.md)** – Database configuration (SQLite, PostgreSQL, MySQL), Active Record models, querying, and schema migrations.
 - **[Authentication & Security](guides/AUTHENTICATION.md)** – User accounts, password hashing, session management, roles, and permission-based access control.
 - **[Middleware Pipeline](guides/MIDDLEWARE.md)** – Request/response lifecycle hooks, custom middleware, and built-in security middleware.
 - **[Caching](guides/CACHING.md)** – Memory, File, and Redis cache backends, cache operations, and performance optimization.
 - **[Configuration & Environments](guides/CONFIGURATION.md)** – YAML configuration schema, multi-environment profiles (`dev`, `prod`, `test`), and secret interpolation (`${ENV_VAR}`).
+- **[Templar Studio](guides/STUDIO.md)** – Launch Studio and learn what its project-inspection pages currently provide.
 - **[Testing Applications](guides/TESTING.md)** – Writing unit and integration tests for templates, forms, routes, and models with `pytest`.
 - **[CLI Reference](guides/CLI_REFERENCE.md)** – Complete reference for all `templar` command-line tools.
 
